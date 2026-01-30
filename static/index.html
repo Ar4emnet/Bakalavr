@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Piston UI</title>
+
+<style>
+  :root{
+    --bg1:#0f1835;
+    --bg2:#070c1b;
+    --card:rgba(255,255,255,.06);
+    --border:rgba(255,255,255,.12);
+    --text:#eaf0ff;
+    --muted:#9fb0d0;
+
+    --cyl:#e9eef3;
+    --cylEdge:#c6d0da;
+
+    --fluid1:rgba(120,210,255,.55);
+    --fluid2:rgba(30,140,255,.20);
+
+    --pistonTop:#ff6aa5;
+    --pistonBot:#ff2f7a;
+
+    --rodTop:#dfe4ea;
+    --rodBot:#aeb7c1;
+
+    --tipTop:#f3f4f6;
+    --tipBot:#cfd6dd;
+
+    --accent1:#5b7cff;
+    --accent2:#ff4fb2;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:grid;
+    place-items:center;
+    font-family:system-ui, Segoe UI, Arial;
+    color:var(--text);
+    background:
+      radial-gradient(900px 420px at 25% 10%, rgba(80,120,255,.25), transparent 60%),
+      radial-gradient(900px 420px at 80% 20%, rgba(255,80,190,.16), transparent 60%),
+      linear-gradient(180deg, var(--bg1), var(--bg2));
+  }
+
+  .app{ width:min(1400px, 96vw); }
+  h1{margin:0;font-size:32px}
+  .sub{margin:6px 0 18px 0;color:var(--muted);font-size:14px}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:20px;
+    box-shadow: 0 25px 80px rgba(0,0,0,.55);
+  }
+
+  .layout{ display:flex; flex-direction:column; gap:18px; }
+
+  /* ====== СЦЕНА СЛЕВА ====== */
+  .stage{
+    display:flex;
+    justify-content:flex-start;
+  }
+
+  /* фон шире, чтобы шток не "висел" */
+  .cyl-area{
+    width: 1200px;
+    padding: 18px;
+    border-radius: 16px;
+    background: rgba(0,0,0,.18);
+    border: 1px solid rgba(255,255,255,.08);
+  }
+
+  /* рабочая зона шире под внешний шток */
+  .rig{
+    position:relative;
+    width: 1140px;
+    height: 170px;
+  }
+
+  /* цилиндр слева */
+  .cylinder{
+    position:absolute;
+    left: 0;
+    top: 35px;
+    width: 560px;   /* ДЛИНА ЦИЛИНДРА */
+    height: 100px;
+    background: linear-gradient(180deg, var(--cyl), var(--cylEdge));
+    border: 2px solid rgba(255,255,255,.35);
+    border-radius: 12px;
+    box-shadow: inset 0 0 18px rgba(0,0,0,.25);
+    overflow:hidden;
+  }
+
+  .window{
+    position:absolute;
+    inset: 12px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, var(--fluid1), var(--fluid2));
+  }
+
+  /* ====== ОДИН УЗЕЛ (пластина+шток+головка) ====== */
+  .assembly{
+    position:absolute;
+    top: 35px;      /* совпадает с cylinder top */
+    left: 0;        /* двигаем из JS */
+    height: 100px;
+    transition: left .2s linear;
+    pointer-events:none;
+  }
+
+  .piston-plate{
+    position:absolute;
+    top: 0;
+    left: 0;
+    width: 18px;
+    height: 100px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, var(--pistonTop), var(--pistonBot));
+    box-shadow:
+      0 10px 24px rgba(255,60,140,.28),
+      inset 0 2px 6px rgba(255,255,255,.22);
+  }
+
+  /* ШТИФТ ДЛИНОЙ ВО ВЕСЬ ЦИЛИНДР (фикс) */
+  .rod{
+    position:absolute;
+    top: 44px;
+    left: 18px;
+    height: 12px;
+    width: 560px;  /* = cylinder width */
+    border-radius: 6px;
+    background: linear-gradient(180deg, var(--rodTop), var(--rodBot));
+    box-shadow: inset 0 2px 6px rgba(0,0,0,.22);
+  }
+
+  .tip{
+    position:absolute;
+    top: 36px;
+    width: 14px;
+    height: 28px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, var(--tipTop), var(--tipBot));
+    box-shadow: inset 0 2px 4px rgba(0,0,0,.18);
+  }
+
+  /* шкала */
+  .scale{ margin-top: 14px; }
+  .track{
+    height:10px;
+    border-radius:999px;
+    background:rgba(255,255,255,.12);
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.10);
+  }
+  .fill{
+    height:100%;
+    width:50%;
+    background:linear-gradient(90deg,var(--accent1),var(--accent2));
+    transition: width .2s linear;
+  }
+  .ticks{
+    margin-top:8px;
+    display:flex;
+    justify-content:space-between;
+    color:var(--muted);
+    font-size:13px;
+  }
+
+  /* параметры снизу */
+  .params{
+    display:grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap:14px;
+  }
+  .box{
+    padding:14px;
+    border-radius:16px;
+    background: rgba(0,0,0,.18);
+    border:1px solid rgba(255,255,255,.08);
+  }
+  .label{color:var(--muted);font-size:14px}
+  .val{font-size:34px;font-weight:800;margin:6px 0 0 0}
+  .unit{color:var(--muted);font-size:13px;margin-top:2px}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <h1>Piston UI</h1>
+  <div class="sub">Шкала = заполнение левой камеры (100% когда left максимальный)</div>
+
+  <div class="card layout">
+
+    <div class="stage">
+      <div class="cyl-area">
+        <div class="rig">
+          <div class="cylinder" id="cyl">
+            <div class="window"></div>
+          </div>
+
+          <!-- ОДИН УЗЕЛ -->
+          <div class="assembly" id="assembly">
+            <div class="piston-plate"></div>
+            <div class="rod" id="rod"></div>
+            <div class="tip" id="tip"></div>
+          </div>
+        </div>
+
+        <div class="scale">
+          <div class="track"><div class="fill" id="posFill"></div></div>
+          <div class="ticks">
+            <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="params">
+      <div class="box">
+        <div class="label">Left_bar</div>
+        <div class="val" id="leftVal">--</div>
+        <div class="unit">bar</div>
+      </div>
+      <div class="box">
+        <div class="label">Right_bar</div>
+        <div class="val" id="rightVal">--</div>
+        <div class="unit">bar</div>
+      </div>
+      <div class="box">
+        <div class="label">Scale (Left fill)</div>
+        <div class="val" id="posVal">--%</div>
+        <div class="unit">100% = левая камера заполнена</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const cyl = document.getElementById("cyl");
+  const assembly = document.getElementById("assembly");
+  const rod = document.getElementById("rod");
+  const tip = document.getElementById("tip");
+
+  const posFill = document.getElementById("posFill");
+  const leftVal = document.getElementById("leftVal");
+  const rightVal = document.getElementById("rightVal");
+  const posVal = document.getElementById("posVal");
+
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+  async function tick(){
+    try{
+      const res = await fetch("/piston", { cache: "no-store" });
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const d = await res.json();
+
+      const left = Number(d.left) || 0;
+      const right = Number(d.right) || 0;
+      const sum = left + right;
+
+      // ===== ДВИЖЕНИЕ ПОРШНЯ (как раньше) =====
+      // right большой -> пластина у ЛЕВОЙ стенки
+      // right маленький -> пластина у ПРАВОЙ стенки
+      const posRight = (sum > 0) ? (right / sum) : 0;  // 0..1
+
+      // ===== ШКАЛА (как ты просил): по LEFT =====
+      // 100% когда левая камера заполнена
+      const posLeft = (sum > 0) ? (left / sum) : 0;    // 0..1
+      const pct = clamp(posLeft * 100, 0, 100);
+
+      leftVal.textContent = left.toFixed(3);
+      rightVal.textContent = right.toFixed(3);
+      posVal.textContent = Math.round(pct) + "%";
+      posFill.style.width = pct + "%";
+
+      const cylW = cyl.clientWidth; // 560
+      const plateW = 18;
+
+      // ход пластины от стенки до стенки
+      const minX = 0;
+      const maxX = cylW - plateW;
+
+      // posRight=1 -> пластина слева; posRight=0 -> пластина справа
+      const plateX = maxX - posRight * (maxX - minX);
+
+      // двигаем ВЕСЬ УЗЕЛ
+      assembly.style.left = plateX + "px";
+
+      // штифт фикс длины = цилиндр
+      rod.style.width = cylW + "px";
+
+      // наконечник на конце штифта
+      const rodLen = cylW;
+      tip.style.left = (plateW + rodLen - 7) + "px";
+
+    }catch(e){
+      // offline — не дергаем
+    }
+  }
+
+  setInterval(tick, 200);
+  tick();
+</script>
+</body>
+</html>
